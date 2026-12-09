@@ -17,12 +17,18 @@
 **What it lets Claude do**
 - Docker: list containers and images, read logs and stats, start, stop, restart. Everything else is refused: inspect (it shows passwords), exec, create, remove, pull and the rest.
 - See the host read-only: system, pools, array, SMART, shares, VMs, plugins, network. Scanned at start and on request, at most once a minute. The scan wakes spun-down disks.
+- Keep the audit log: one line for every action Claude takes, in this container's log and in the Unraid syslog, where Claude cannot erase it. It also checks every minute that Claude has not changed the files the audit log relies on.
 
 The rules are built into the image. Editing this template cannot widen them. Privileged is needed for the host scan only: it enters the host's namespaces to run Unraid's own tools and reads SMART from the disks. The Docker filter itself runs without any rights. No network.
 
 **Setup**
 Install it before claude-unraid-manager, with autostart on, and keep it above claude-unraid-manager in the Docker tab so it starts first. Nothing to change in this template.</Overview>
   <Changes>
+### 0.3.0-beta.1 (2026-12-09)
+- Keeps the audit log of claude-unraid-manager: one line for every action Claude takes, in this container's log and in the Unraid syslog.
+- Checks every minute that the files the audit log and the guard rely on are unchanged inside claude-unraid-manager, and logs it when they are not.
+- Update claude-unraid-manager too. While the two run different versions, the file check waits and logs that.
+
 ### 0.2.0-beta.3 (2026-12-09)
 - No environment variable in Extra Parameters any more: the image sets what it needs. The Apps tab flagged it.
 - The description says why the guardian is privileged.

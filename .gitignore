@@ -1,3 +1,4 @@
 /tmp/
 /.scratch/
 .env
+__pycache__/

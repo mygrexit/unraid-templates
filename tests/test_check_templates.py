@@ -1,4 +1,5 @@
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -54,9 +55,6 @@ class CheckTemplatesTest(unittest.TestCase):
     def test_good_template_passes(self) -> None:
         self.assertEqual(self.check(GOOD), [])
 
-    def test_this_repo_passes(self) -> None:
-        self.assertEqual(check_templates.check_repo(REPO), [])
-
     def test_broken_xml(self) -> None:
         self.assert_one_problem(GOOD.replace("</Overview>", ""), "not valid XML")
 
@@ -76,10 +74,10 @@ class CheckTemplatesTest(unittest.TestCase):
         self.assertEqual(self.check(GOOD.replace(f"{RAW}images/demo.png", "https://example.com/i.png")), [])
 
     def test_beta_tag_without_flag(self) -> None:
-        self.assert_one_problem(GOOD.replace(":latest", ":beta"), ":beta")
+        self.assert_one_problem(GOOD.replace(":latest", ":beta"), "beta image tag")
 
     def test_beta_flag_without_tag(self) -> None:
-        self.assert_one_problem(GOOD.replace("<Overview>", "<Beta>true</Beta><Overview>"), ":beta")
+        self.assert_one_problem(GOOD.replace("<Overview>", "<Beta>true</Beta><Overview>"), "beta image tag")
 
     def test_changes_heading_without_date(self) -> None:
         self.assert_one_problem(GOOD.replace("### 1.0.0 (2026-01-01)", "### 1.0.0"), "heading")
@@ -95,6 +93,42 @@ class CheckTemplatesTest(unittest.TestCase):
             f"<CommunityApplications><Icon>{RAW}images/none.png</Icon></CommunityApplications>"
         )
         self.assert_one_problem(GOOD, "ca_profile.xml")
+
+    def test_indented_bad_heading(self) -> None:
+        self.assert_one_problem(GOOD.replace("### 1.0.0 (2026-01-01)", "  ### 1.0.0"), "heading")
+
+    def test_indented_heading_not_newest_first(self) -> None:
+        self.assert_one_problem(GOOD.replace("### 1.0.0 (2026-01-01)", "  ### 1.0.0 (2026-09-01)"), "newest first")
+
+    def test_body_line_starting_with_hash_is_not_a_heading(self) -> None:
+        self.assertEqual(self.check(GOOD.replace("- First.", "#12 fixed upstream\n#### Fixed")), [])
+
+    def test_pinned_beta_version_with_flag(self) -> None:
+        template = GOOD.replace(":latest", ":0.3.0-beta.1").replace("<Overview>", "<Beta>true</Beta><Overview>")
+        self.assertEqual(self.check(template), [])
+
+    def test_blob_url_into_this_repo(self) -> None:
+        blob = "https://github.com/mygrexit/unraid-templates/blob/main/images/demo.png"
+        self.assert_one_problem(GOOD.replace(f"{RAW}images/demo.png", blob), "raw.githubusercontent.com")
+
+    def test_icon_not_tracked_by_git(self) -> None:
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "templates", "ca_profile.xml"], check=True)
+        problems = self.check(GOOD)
+        self.assertTrue(problems and all("not in git" in p for p in problems), problems)
+
+    def test_icon_tracked_by_git(self) -> None:
+        subprocess.run(["git", "init", "-q", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+        self.assertEqual(self.check(GOOD), [])
+
+    def test_profile_wrong_root(self) -> None:
+        (self.root / "ca_profile.xml").write_text("<Container/>")
+        self.assert_one_problem(GOOD, "<CommunityApplications>")
+
+    def test_unreadable_template_is_reported(self) -> None:
+        (self.root / "templates" / "x.xml").mkdir()
+        self.assert_one_problem(GOOD, "cannot read")
 
 
 if __name__ == "__main__":

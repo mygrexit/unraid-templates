@@ -9,6 +9,11 @@ a third-party app (homebox-companion). No application code lives here; each app 
   A merge to `main` reaches users as soon as CA refreshes, so `main` must always be valid.
 - `main` is protected: changes go through a pull request.
 
+## Check
+
+`make check` (Python 3, standard library only) runs the checker's tests and then checks `ca_profile.xml` and
+`templates/`. It must pass before a pull request.
+
 ## Template changes
 
 - One branch and one pull request per app and version, for example `claude-unraid-manager/0.3.0-beta.1`.
@@ -24,7 +29,7 @@ A commit that touches one app's template or icon starts with the app name: `<app
 
 ## Exceptions from the conventions
 
-- No CI workflow: the owner decided against it for this repo. Run the check locally before opening a pull request.
+- No CI workflow: the owner decided against it for this repo. Run `make check` locally instead.
 - No formatter or linter: the repo holds hand-written XML and one small icon script; no new tools for now.
 - `images/claude-unraid-manager-guardian.py` stays in `images/` next to the icon it draws (the README names it
   there), not in `scripts/`. Regenerate the icon with

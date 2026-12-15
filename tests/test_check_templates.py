@@ -74,10 +74,10 @@ class CheckTemplatesTest(unittest.TestCase):
         self.assertEqual(self.check(GOOD.replace(f"{RAW}images/demo.png", "https://example.com/i.png")), [])
 
     def test_beta_tag_without_flag(self) -> None:
-        self.assert_one_problem(GOOD.replace(":latest", ":beta"), "beta image tag")
+        self.assert_one_problem(GOOD.replace(":latest", ":beta"), "':beta'")
 
     def test_beta_flag_without_tag(self) -> None:
-        self.assert_one_problem(GOOD.replace("<Overview>", "<Beta>true</Beta><Overview>"), "beta image tag")
+        self.assert_one_problem(GOOD.replace("<Overview>", "<Beta>true</Beta><Overview>"), "':beta'")
 
     def test_changes_heading_without_date(self) -> None:
         self.assert_one_problem(GOOD.replace("### 1.0.0 (2026-01-01)", "### 1.0.0"), "heading")
@@ -100,12 +100,18 @@ class CheckTemplatesTest(unittest.TestCase):
     def test_indented_heading_not_newest_first(self) -> None:
         self.assert_one_problem(GOOD.replace("### 1.0.0 (2026-01-01)", "  ### 1.0.0 (2026-09-01)"), "newest first")
 
-    def test_body_line_starting_with_hash_is_not_a_heading(self) -> None:
-        self.assertEqual(self.check(GOOD.replace("- First.", "#12 fixed upstream\n#### Fixed")), [])
+    def test_hash_without_space_is_not_a_heading(self) -> None:
+        self.assertEqual(self.check(GOOD.replace("- First.", "#12 fixed upstream")), [])
 
-    def test_pinned_beta_version_with_flag(self) -> None:
+    def test_heading_at_another_level(self) -> None:
+        self.assert_one_problem(GOOD.replace("### 1.0.0 (2026-01-01)", "## 1.0.0 (2026-01-01)"), "heading")
+
+    def test_subheading_in_changes(self) -> None:
+        self.assert_one_problem(GOOD.replace("- First.", "#### Fixed"), "heading")
+
+    def test_pinned_prerelease_tag_is_not_the_beta_tag(self) -> None:
         template = GOOD.replace(":latest", ":0.3.0-beta.1").replace("<Overview>", "<Beta>true</Beta><Overview>")
-        self.assertEqual(self.check(template), [])
+        self.assert_one_problem(template, "':beta'")
 
     def test_blob_url_into_this_repo(self) -> None:
         blob = "https://github.com/mygrexit/unraid-templates/blob/main/images/demo.png"

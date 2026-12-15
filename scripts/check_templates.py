@@ -15,6 +15,8 @@ RAW_PREFIX = "https://raw.githubusercontent.com/mygrexit/unraid-templates/main/"
 OTHER_LINK = re.compile(r"https://github\.com/mygrexit/unraid-templates/(blob|raw)/")
 REQUIRED = ("Name", "Repository", "Support", "Project", "Overview", "Category", "TemplateURL", "Icon")
 HEADING = re.compile(r"^### (\S+) \((\d{4}-\d{2}-\d{2})\)$")
+# Any Markdown heading in <Changes> must be a version heading; "#12 fixed" (no space) is body text.
+ANY_HEADING = re.compile(r"^#{1,6}\s")
 
 
 def _parse(path: Path, problems: list[str]) -> ET.Element | None:
@@ -60,7 +62,7 @@ def _check_changes(where: str, text: str, problems: list[str]) -> None:
     previous: datetime.date | None = None
     for raw_line in text.splitlines():
         line = raw_line.strip()
-        if not line.startswith("### "):
+        if not ANY_HEADING.match(line):
             continue
         match = HEADING.match(line)
         if not match:
@@ -97,11 +99,10 @@ def check_template(path: Path, root: Path) -> list[str]:
     if text("TemplateURL") and text("TemplateURL") != expected_url:
         problems.append(f"{where}: <TemplateURL> should be {expected_url}")
     _check_own_url(where, "<Icon>", text("Icon"), root, problems)
-    image_tag = text("Repository").rpartition(":")[2] if ":" in text("Repository") else ""
-    beta_tag = "beta" in image_tag.lower()
+    beta_tag = text("Repository").endswith(":beta")
     beta_flag = text("Beta").lower() == "true"
     if beta_tag != beta_flag:
-        problems.append(f"{where}: a beta image tag and <Beta>true</Beta> must go together")
+        problems.append(f"{where}: <Beta>true</Beta> goes with the image tag ':beta' and only with it")
     _check_changes(where, tree.findtext("Changes") or "", problems)
     return problems
 
